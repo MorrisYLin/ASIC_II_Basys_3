@@ -1,0 +1,140 @@
+`timescale 1ns / 1ps
+// Testbench for asic_test_controller
+
+module tb_asic_test_controller;
+
+  localparam real CLK_PERIOD = 10.0;
+  localparam int SCAN_DIV = 4;
+  localparam int TIMEOUT = 256;
+
+  localparam logic [127:0] KEY_C1 = 128'h000102030405060708090a0b0c0d0e0f;
+  localparam logic [127:0] PT_C1 = 128'h00112233445566778899aabbccddeeff;
+  localparam logic [127:0] CT_C1 = 128'h69c4e0d86a7b0430d8cdb78070b4c55a;
+
+  localparam logic [127:0] KEY_B = 128'h2b7e151628aed2a6abf7158809cf4f3c;
+  localparam logic [127:0] PT_B = 128'h3243f6a8885a308d313198a2e0370734;
+  localparam logic [127:0] CT_B = 128'h3925841d02dc09fbdc118597196a0b32;
+
+  logic clk = 1'b0;
+  logic rst_n = 1'b0;
+  logic start = 1'b0;
+  logic encdec = 1'b0;
+  logic [127:0] kin = '0, din = '0, dout_exp = '0;
+  logic busy, done, correct, error;
+  logic [127:0] dout_got;
+  logic [3:0] state_dbg;
+
+  logic s_clk, s_update, s_in, s_out;
+  logic RSTn, Krdy, Drdy, BSY, Kvld, Dvld;
+  logic Kvld_chip;
+  logic block_kvld = 1'b0;
+
+  int n_pass = 0;
+  int n_fail = 0;
+
+  always #(CLK_PERIOD / 2) clk = ~clk;
+
+  assign Kvld = Kvld_chip & ~block_kvld;
+
+  asic_test_controller #(
+      .SCAN_DIV(SCAN_DIV),
+      .TIMEOUT (TIMEOUT)
+  ) u_dut (
+      .clk      (clk),
+      .rst_n    (rst_n),
+      .start    (start),
+      .encdec   (encdec),
+      .kin      (kin),
+      .din      (din),
+      .dout_exp (dout_exp),
+      .busy     (busy),
+      .done     (done),
+      .correct  (correct),
+      .error    (error),
+      .dout_got (dout_got),
+      .state_dbg(state_dbg),
+      .s_clk    (s_clk),
+      .s_update (s_update),
+      .s_in     (s_in),
+      .s_out    (s_out),
+      .RSTn     (RSTn),
+      .Krdy     (Krdy),
+      .Drdy     (Drdy),
+      .BSY      (BSY),
+      .Kvld     (Kvld),
+      .Dvld     (Dvld)
+  );
+
+  emulated_asic u_asic (
+      .s_clk   (s_clk),
+      .s_update(s_update),
+      .s_in    (s_in),
+      .s_out   (s_out),
+      .RSTn    (RSTn),
+      .CLK     (clk),
+      .Krdy    (Krdy),
+      .Drdy    (Drdy),
+      .BSY     (BSY),
+      .Kvld    (Kvld_chip),
+      .Dvld    (Dvld)
+  );
+
+  // Apply one vector, wait for done, check correct / error.
+  task automatic run_test(input string name, input logic ed, input logic [127:0] k,
+                          input logic [127:0] d, input logic [127:0] e,
+                          input logic exp_correct, input logic exp_error);
+    @(posedge clk);
+    encdec   <= ed;
+    kin      <= k;
+    din      <= d;
+    dout_exp <= e;
+    start    <= 1'b1;
+    @(posedge clk);
+    start <= 1'b0;
+    do @(posedge clk); while (!done);
+    #1;
+    if (correct === exp_correct && error === exp_error) begin
+      n_pass++;
+      $display("[PASS] %-24s got=%h correct=%0b error=%0b", name, dout_got, correct, error);
+    end else begin
+      n_fail++;
+      $display("[FAIL] %-24s got=%h correct=%0b error=%0b (expected correct=%0b error=%0b)",
+               name, dout_got, correct, error, exp_correct, exp_error);
+    end
+  endtask
+
+  initial begin
+    repeat (5) @(posedge clk);
+    rst_n <= 1'b1;
+    repeat (5) @(posedge clk);
+
+    run_test("C.1 encrypt", 1'b0, KEY_C1, PT_C1, CT_C1, 1'b1, 1'b0);
+    run_test("C.1 decrypt", 1'b1, KEY_C1, CT_C1, PT_C1, 1'b1, 1'b0);
+    run_test("B encrypt", 1'b0, KEY_B, PT_B, CT_B, 1'b1, 1'b0);
+    run_test("wrong expected", 1'b0, KEY_B, PT_B, ~CT_B, 1'b0, 1'b0);
+
+    block_kvld = 1'b1;
+    run_test("Kvld timeout", 1'b0, KEY_C1, PT_C1, CT_C1, 1'b0, 1'b1);
+    block_kvld = 1'b0;
+
+    run_test("recovery decrypt", 1'b1, KEY_B, CT_B, PT_B, 1'b1, 1'b0);
+
+    repeat (10) @(posedge clk);
+    if (n_fail == 0) $display("ALL %0d TESTS PASSED", n_pass);
+    else $display("%0d PASSED, %0d FAILED", n_pass, n_fail);
+    $finish;
+  end
+
+  logic Drdy_d = 1'b0;
+  always @(posedge clk) begin
+    Drdy_d <= Drdy;
+    if (Drdy && Drdy_d) $error("Drdy high for more than one cycle");
+  end
+
+  initial begin
+    #2ms;
+    $display("GLOBAL TIMEOUT: controller hung in state %0d", state_dbg);
+    $finish;
+  end
+
+endmodule
