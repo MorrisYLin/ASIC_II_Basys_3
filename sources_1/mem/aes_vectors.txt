@@ -1,0 +1,130 @@
+AES-128 test vectors (directed set). Address = index; Din is the ciphertext for dec.
+
+[ 0] enc  FIPS-197 C.1
+     Kin  000102030405060708090a0b0c0d0e0f
+     Din  00112233445566778899aabbccddeeff
+     Dout 69c4e0d86a7b0430d8cdb78070b4c55a
+[ 1] dec  FIPS-197 C.1
+     Kin  000102030405060708090a0b0c0d0e0f
+     Din  69c4e0d86a7b0430d8cdb78070b4c55a
+     Dout 00112233445566778899aabbccddeeff
+[ 2] enc  FIPS-197 App. B
+     Kin  2b7e151628aed2a6abf7158809cf4f3c
+     Din  3243f6a8885a308d313198a2e0370734
+     Dout 3925841d02dc09fbdc118597196a0b32
+[ 3] dec  FIPS-197 App. B
+     Kin  2b7e151628aed2a6abf7158809cf4f3c
+     Din  3925841d02dc09fbdc118597196a0b32
+     Dout 3243f6a8885a308d313198a2e0370734
+[ 4] enc  all-zero key and data
+     Kin  00000000000000000000000000000000
+     Din  00000000000000000000000000000000
+     Dout 66e94bd4ef8a2c3b884cfa59ca342b2e
+[ 5] dec  all-zero key and data
+     Kin  00000000000000000000000000000000
+     Din  00000000000000000000000000000000
+     Dout 140f0f1011b5223d79587717ffd9ec3a
+[ 6] enc  all-one key and data
+     Kin  ffffffffffffffffffffffffffffffff
+     Din  ffffffffffffffffffffffffffffffff
+     Dout bcbf217cb280cf30b2517052193ab979
+[ 7] dec  all-one key and data
+     Kin  ffffffffffffffffffffffffffffffff
+     Din  ffffffffffffffffffffffffffffffff
+     Dout 179892489fbd2da4e73009226b5756c9
+[ 8] enc  AESAVS GFSbox #1
+     Kin  00000000000000000000000000000000
+     Din  f34481ec3cc627bacd5dc3fb08f273e6
+     Dout 0336763e966d92595a567cc9ce537f5e
+[ 9] enc  AESAVS KeySbox #1
+     Kin  10a58869d74be5a374cf867cfb473859
+     Din  00000000000000000000000000000000
+     Dout 6d251e6944b051e04eaa6fb4dbf78465
+[10] enc  AESAVS VarTxt, data MSB only
+     Kin  00000000000000000000000000000000
+     Din  80000000000000000000000000000000
+     Dout 3ad78e726c1ec02b7ebfe92b23d9ec34
+[11] enc  VarTxt, data LSB only
+     Kin  00000000000000000000000000000000
+     Din  00000000000000000000000000000001
+     Dout 58e2fccefa7e3061367f1d57a4e7455a
+[12] enc  AESAVS VarKey, key MSB only
+     Kin  80000000000000000000000000000000
+     Din  00000000000000000000000000000000
+     Dout 0edd33d3c621e546455bd8ba1418bec8
+[13] enc  VarKey, key LSB only
+     Kin  00000000000000000000000000000001
+     Din  00000000000000000000000000000000
+     Dout 0545aad56da2a97c3663d1432a3d1c84
+[14] enc  checkerboard AA key / 55 data
+     Kin  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+     Din  55555555555555555555555555555555
+     Dout 5a7efe3965060f8f531935f9efb7bfc5
+[15] dec  checkerboard 55 key / AA data
+     Kin  55555555555555555555555555555555
+     Din  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+     Dout 79d7c0db5fd730a9f8924f1f86f73810
+[16] enc  DEADBEEF key / CAFEBABE data
+     Kin  deadbeefdeadbeefdeadbeefdeadbeef
+     Din  cafebabecafebabecafebabecafebabe
+     Dout b3b10b9d291bbe674eda97ed9f9bc78a
+[17] dec  DEADBEEF key / CAFEBABE data
+     Kin  deadbeefdeadbeefdeadbeefdeadbeef
+     Din  cafebabecafebabecafebabecafebabe
+     Dout c049bb6bbb994faf6e4bbabc65309a40
+[18] enc  nibble F0 key / 0F data
+     Kin  f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0
+     Din  0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f
+     Dout e3ac1898e46d546c0b7e69d404f45dd3
+[19] dec  nibble 0F key / F0 data
+     Kin  0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f
+     Din  f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0
+     Dout 5cf630a54f53495bc5827e4562302c8f
+[20] enc  all-one key / zero data
+     Kin  ffffffffffffffffffffffffffffffff
+     Din  00000000000000000000000000000000
+     Dout a1f6258c877d5fcd8964484538bfc92c
+[21] enc  zero key / all-one data
+     Kin  00000000000000000000000000000000
+     Din  ffffffffffffffffffffffffffffffff
+     Dout 3f5b8cc9ea855a0afa7347d23e8d664e
+[22] enc  0123456789ABCDEF key and data
+     Kin  0123456789abcdef0123456789abcdef
+     Din  0123456789abcdef0123456789abcdef
+     Dout a1ee5608b33af05470858608d1de080f
+[23] dec  FEDCBA9876543210 key and data
+     Kin  fedcba9876543210fedcba9876543210
+     Din  fedcba9876543210fedcba9876543210
+     Dout b0f86fcde3ae194beb5c82ece6424708
+[24] enc  byte 80 key / byte 01 data
+     Kin  80808080808080808080808080808080
+     Din  01010101010101010101010101010101
+     Dout 23a4e49b18a304b5d4bc978f3a84f768
+[25] dec  byte 01 key / byte 80 data
+     Kin  01010101010101010101010101010101
+     Din  80808080808080808080808080808080
+     Dout f2955153715c072d69775e45bb857eab
+[26] enc  C.1 key, LSB flipped (avalanche)
+     Kin  000102030405060708090a0b0c0d0e0e
+     Din  00112233445566778899aabbccddeeff
+     Dout 74db6c596f02c433989fb6c9cd317f15
+[27] enc  C.1 data, MSB flipped (avalanche)
+     Kin  000102030405060708090a0b0c0d0e0f
+     Din  80112233445566778899aabbccddeeff
+     Dout c4b6cc20a1961062ee8104adb441b569
+[28] dec  C.1 key, zero ciphertext
+     Kin  000102030405060708090a0b0c0d0e0f
+     Din  00000000000000000000000000000000
+     Dout 7b1d29a16cf8ccab84f0b8a598e42fa6
+[29] dec  C.1 key, all-one ciphertext
+     Kin  000102030405060708090a0b0c0d0e0f
+     Din  ffffffffffffffffffffffffffffffff
+     Dout 776f8fcf829163f37d8b6945662b30ce
+[30] enc  BAADF00D key / 600DCAFE data
+     Kin  baadf00dbaadf00dbaadf00dbaadf00d
+     Din  600dcafe600dcafe600dcafe600dcafe
+     Dout ca99c4eb2411e35bb4c66721a440eb87
+[31] enc  FIPS-197 C.1 repeated last
+     Kin  000102030405060708090a0b0c0d0e0f
+     Din  00112233445566778899aabbccddeeff
+     Dout 69c4e0d86a7b0430d8cdb78070b4c55a
