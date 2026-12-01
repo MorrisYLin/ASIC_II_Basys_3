@@ -108,6 +108,7 @@ module tb_top;
       .kin      (tc_kin),
       .din      (tc_din),
       .dout_exp (tc_dout_exp),
+      .loop     (1'b0),
       .busy     (tc_busy),
       .done     (tc_done),
       .correct  (tc_correct),

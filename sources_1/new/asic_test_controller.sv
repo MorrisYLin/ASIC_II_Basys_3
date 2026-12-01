@@ -14,6 +14,7 @@ module asic_test_controller #(
     input  logic [127:0] kin,
     input  logic [127:0] din,
     input  logic [127:0] dout_exp,
+    input  logic         loop,      // power test: re-run the vector until cleared, no scan out
     output logic         busy,
     output logic         done,
     output logic         correct,
@@ -51,7 +52,8 @@ module asic_test_controller #(
     S_CAPTURE    = 4'd8,
     S_SCAN_OUT   = 4'd9,
     S_COMPARE    = 4'd10,
-    S_DONE       = 4'd11
+    S_DONE       = 4'd11,
+    S_LOOP       = 4'd12
   } state_t;
 
   state_t                             state;
@@ -190,7 +192,13 @@ module asic_test_controller #(
         S_DATA: begin
           Drdy     <= 1'b1;
           wait_cnt <= '0;
-          state    <= S_DATA_WAIT;
+          state    <= loop ? S_LOOP : S_DATA_WAIT;
+        end
+
+        // power test: hold Drdy so the core restarts the same block as soon as BSY drops
+        S_LOOP: begin
+          Drdy <= loop;
+          if (!loop) state <= S_DONE;
         end
 
         S_DATA_WAIT: begin

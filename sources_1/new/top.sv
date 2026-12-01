@@ -38,6 +38,7 @@ module top (
 
   // VIO (clk_sys domain)
   logic vio_rst, vio_start, vio_encdec, vio_cfg_start, vio_auto_start;
+  logic vio_loop, loop_core;
   logic [127:0] vio_kin, vio_din, vio_dout_exp;
   logic [6:0] vio_m_ratio, vio_o_ratio;
   logic [5:0] vio_d_ratio;
@@ -176,6 +177,13 @@ module top (
       .pulse_b(auto_start_core)
   );
 
+  // power-test loop level (VIO -> clk_core)
+  sync_2ff u_loop_sync (
+      .clk(clk_core),
+      .d  (vio_loop),
+      .q  (loop_core)
+  );
+
   // Test vector source: autotest while it runs, otherwise VIO
   always_comb begin
     if (auto_busy) begin
@@ -204,6 +212,7 @@ module top (
       .kin      (tc_kin),
       .din      (tc_din),
       .dout_exp (tc_dout_exp),
+      .loop     (loop_core & ~auto_busy),
       .busy     (tc_busy),
       .done     (tc_done),
       .correct  (tc_correct),
@@ -327,7 +336,8 @@ module top (
       .probe_out7 (vio_m_ratio),
       .probe_out8 (vio_o_ratio),
       .probe_out9 (vio_d_ratio),
-      .probe_out10(vio_auto_start)
+      .probe_out10(vio_auto_start),
+      .probe_out11(vio_loop)
   );
 
   // ILA

@@ -18,6 +18,7 @@ module tb_asic_test_controller;
   logic clk = 1'b0;
   logic rst_n = 1'b0;
   logic start = 1'b0;
+  logic loop = 1'b0;
   logic encdec = 1'b0;
   logic [127:0] kin = '0, din = '0, dout_exp = '0;
   logic busy, done, correct, error;
@@ -47,6 +48,7 @@ module tb_asic_test_controller;
       .kin      (kin),
       .din      (din),
       .dout_exp (dout_exp),
+      .loop     (loop),
       .busy     (busy),
       .done     (done),
       .correct  (correct),
@@ -103,6 +105,46 @@ module tb_asic_test_controller;
     end
   endtask
 
+  // Power-test loop: chip must re-run back-to-back with no scan activity,
+  // every result must be right, and clearing loop must end with done.
+  task automatic run_loop(input string name, input logic ed, input logic [127:0] k,
+                          input logic [127:0] d, input logic [127:0] e);
+    int n_dvld = 0, n_bad = 0, n_sclk = 0, first = -1, last = -1;
+    real period;
+    @(posedge clk);
+    encdec   <= ed;
+    kin      <= k;
+    din      <= d;
+    dout_exp <= e;
+    loop     <= 1'b1;
+    start    <= 1'b1;
+    @(posedge clk);
+    start <= 1'b0;
+    do @(posedge clk); while (state_dbg != 4'd12);
+    for (int c = 0; c < 2000; c++) begin
+      @(posedge clk);
+      if (s_clk) n_sclk++;
+      if (Dvld) begin
+        if (u_asic.aes_Dout !== e) n_bad++;
+        if (first < 0) first = c;
+        last = c;
+        n_dvld++;
+      end
+    end
+    loop <= 1'b0;
+    do @(posedge clk); while (!done);
+    #1;
+    period = (n_dvld > 1) ? real'(last - first) / (n_dvld - 1) : 0.0;
+    if (n_dvld > 100 && n_bad == 0 && n_sclk == 0 && !correct && !error) begin
+      n_pass++;
+      $display("[PASS] %-24s %0d blocks, %.2f clk/block, bad=%0d", name, n_dvld, period, n_bad);
+    end else begin
+      n_fail++;
+      $display("[FAIL] %-24s %0d blocks, %.2f clk/block, bad=%0d s_clk=%0d correct=%0b error=%0b",
+               name, n_dvld, period, n_bad, n_sclk, correct, error);
+    end
+  endtask
+
   initial begin
     repeat (5) @(posedge clk);
     rst_n <= 1'b1;
@@ -119,6 +161,10 @@ module tb_asic_test_controller;
 
     run_test("recovery decrypt", 1'b1, KEY_B, CT_B, PT_B, 1'b1, 1'b0);
 
+    run_loop("loop encrypt", 1'b0, KEY_C1, PT_C1, CT_C1);
+    run_loop("loop decrypt", 1'b1, KEY_B, CT_B, PT_B);
+    run_test("after loop encrypt", 1'b0, KEY_B, PT_B, CT_B, 1'b1, 1'b0);
+
     repeat (10) @(posedge clk);
     if (n_fail == 0) $display("ALL %0d TESTS PASSED", n_pass);
     else $display("%0d PASSED, %0d FAILED", n_pass, n_fail);
@@ -128,7 +174,7 @@ module tb_asic_test_controller;
   logic Drdy_d = 1'b0;
   always @(posedge clk) begin
     Drdy_d <= Drdy;
-    if (Drdy && Drdy_d) $error("Drdy high for more than one cycle");
+    if (Drdy && Drdy_d && state_dbg != 4'd12) $error("Drdy high for more than one cycle");
   end
 
   initial begin
