@@ -99,7 +99,8 @@ module tb_top;
   );
 
   asic_test_controller #(
-      .SCAN_DIV(2)
+      .SCAN_DIV (8),
+      .PULSE_LEN(4)
   ) u_tc (
       .clk      (clk),
       .rst_n    (rst_n),
@@ -197,7 +198,7 @@ module tb_top;
   end
 
   initial begin
-    #5ms;
+    #20ms;
     $display("GLOBAL TIMEOUT: cur_idx=%0d tc_state=%0d", cur_idx, tc_state);
     $finish;
   end

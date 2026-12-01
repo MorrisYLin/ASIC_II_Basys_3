@@ -21,7 +21,8 @@ module top (
 
   localparam int N_TESTS = 32;
   localparam int AW = $clog2(N_TESTS);
-  localparam int SCAN_DIV = 2;
+  localparam int SCAN_DIV = 8;  // s_clk = clk_core / (2*SCAN_DIV)
+  localparam int PULSE_LEN = 4;  // Krdy / Drdy width in clk_core cycles
 
   // clocks / resets
   logic clk_sys, clk_ila, clk_ref, clk_core;
@@ -203,7 +204,8 @@ module top (
 
   // ASIC test controller, chip is on the test PCB
   asic_test_controller #(
-      .SCAN_DIV(SCAN_DIV)
+      .SCAN_DIV (SCAN_DIV),
+      .PULSE_LEN(PULSE_LEN)
   ) u_tc (
       .clk      (clk_core),
       .rst_n    (core_rst_n),

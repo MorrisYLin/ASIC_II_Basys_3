@@ -3,6 +3,7 @@
 
 module asic_test_controller #(
     parameter int SCAN_DIV   = 8,
+    parameter int PULSE_LEN  = 1,     // Krdy / Drdy width in clk cycles (keep < 11)
     parameter int RST_CYCLES = 8,
     parameter int TIMEOUT    = 1024
 ) (
@@ -67,6 +68,7 @@ module asic_test_controller #(
   logic                               tick;
 
   logic s_out_q, Kvld_q, Dvld_q;
+  logic kvld_seen;  // Kvld can return while Krdy is still held
 
   assign state_dbg = state;
   assign busy      = (state != S_IDLE);
@@ -106,6 +108,7 @@ module asic_test_controller #(
       exp_q        <= '0;
       bit_cnt      <= '0;
       wait_cnt     <= '0;
+      kvld_seen    <= 1'b0;
       done         <= 1'b0;
       correct      <= 1'b0;
       error        <= 1'b0;
@@ -165,22 +168,31 @@ module asic_test_controller #(
             if (!s_clk) begin
               s_clk <= 1'b1;
             end else begin
-              s_clk    <= 1'b0;
-              s_update <= 1'b0;
-              state    <= S_KEY;
+              s_clk     <= 1'b0;
+              s_update  <= 1'b0;
+              wait_cnt  <= '0;
+              kvld_seen <= 1'b0;
+              state     <= S_KEY;
             end
           end
         end
 
+        // hold Krdy for PULSE_LEN cycles
         S_KEY: begin
-          Krdy     <= 1'b1;
-          wait_cnt <= '0;
-          state    <= S_KEY_WAIT;
+          Krdy <= 1'b1;
+          if (Kvld_q) kvld_seen <= 1'b1;
+          if (wait_cnt == WAIT_W'(PULSE_LEN - 1)) begin
+            wait_cnt <= '0;
+            state    <= (kvld_seen || Kvld_q) ? S_DATA : S_KEY_WAIT;
+          end else begin
+            wait_cnt <= wait_cnt + 1'b1;
+          end
         end
 
         S_KEY_WAIT: begin
           if (Kvld_q) begin
-            state <= S_DATA;
+            wait_cnt <= '0;
+            state    <= S_DATA;
           end else if (wait_cnt == WAIT_W'(TIMEOUT - 1)) begin
             error <= 1'b1;
             state <= S_DONE;
@@ -189,10 +201,15 @@ module asic_test_controller #(
           end
         end
 
+        // hold Drdy for PULSE_LEN cycles (chip ignores it once BSY is up)
         S_DATA: begin
-          Drdy     <= 1'b1;
-          wait_cnt <= '0;
-          state    <= loop ? S_LOOP : S_DATA_WAIT;
+          Drdy <= 1'b1;
+          if (wait_cnt == WAIT_W'(PULSE_LEN - 1)) begin
+            wait_cnt <= '0;
+            state    <= loop ? S_LOOP : S_DATA_WAIT;
+          end else begin
+            wait_cnt <= wait_cnt + 1'b1;
+          end
         end
 
         // power test: hold Drdy so the core restarts the same block as soon as BSY drops

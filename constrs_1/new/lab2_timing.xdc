@@ -4,8 +4,8 @@ set clk_sys_c  [get_clocks -of_objects [get_nets clk_sys]]
 set clk_ila_c  [get_clocks -of_objects [get_nets clk_ila]]
 set clk_core_c [get_clocks -of_objects [get_nets clk_core]]
 
-# s_clk = clk_core / 4 (SCAN_DIV = 2)
-create_generated_clock -name s_clk -source [get_pins u_tc/s_clk_reg/C] -divide_by 4 \
+# s_clk = clk_core / 16 (SCAN_DIV = 8)
+create_generated_clock -name s_clk -source [get_pins u_tc/s_clk_reg/C] -divide_by 16 \
   [get_pins u_tc/s_clk_reg/Q]
 
 # clock domains are unrelated

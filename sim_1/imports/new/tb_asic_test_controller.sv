@@ -1,7 +1,9 @@
 `timescale 1ns / 1ps
 // Testbench for asic_test_controller
 
-module tb_asic_test_controller;
+module tb_asic_test_controller #(
+    parameter int PULSE_LEN = 4
+);
 
   localparam real CLK_PERIOD = 10.0;
   localparam int SCAN_DIV = 4;
@@ -38,8 +40,9 @@ module tb_asic_test_controller;
   assign Kvld = Kvld_chip & ~block_kvld;
 
   asic_test_controller #(
-      .SCAN_DIV(SCAN_DIV),
-      .TIMEOUT (TIMEOUT)
+      .SCAN_DIV (SCAN_DIV),
+      .PULSE_LEN(PULSE_LEN),
+      .TIMEOUT  (TIMEOUT)
   ) u_dut (
       .clk      (clk),
       .rst_n    (rst_n),
@@ -171,10 +174,18 @@ module tb_asic_test_controller;
     $finish;
   end
 
-  logic Drdy_d = 1'b0;
+  // Krdy / Drdy must be exactly PULSE_LEN wide (Drdy may stay up in S_LOOP)
+  int krdy_run = 0, drdy_run = 0;
   always @(posedge clk) begin
-    Drdy_d <= Drdy;
-    if (Drdy && Drdy_d && state_dbg != 4'd12) $error("Drdy high for more than one cycle");
+    if (Krdy && Drdy) $error("Krdy and Drdy high together");
+    if (!Krdy && krdy_run != 0 && krdy_run != PULSE_LEN)
+      $error("Krdy pulse %0d cycles, expected %0d", krdy_run, PULSE_LEN);
+    if (!Drdy && drdy_run != 0 && drdy_run < PULSE_LEN)
+      $error("Drdy pulse %0d cycles, expected %0d", drdy_run, PULSE_LEN);
+    if (Drdy && drdy_run >= PULSE_LEN && state_dbg != 4'd12)
+      $error("Drdy high longer than %0d cycles outside loop", PULSE_LEN);
+    krdy_run = Krdy ? krdy_run + 1 : 0;
+    drdy_run = Drdy ? drdy_run + 1 : 0;
   end
 
   initial begin
