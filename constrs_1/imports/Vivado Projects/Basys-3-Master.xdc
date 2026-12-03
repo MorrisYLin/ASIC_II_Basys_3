@@ -84,8 +84,8 @@ set_property -dict { PACKAGE_PIN U18   IOSTANDARD LVCMOS33 } [get_ports btnC]
 #set_property -dict { PACKAGE_PIN G3   IOSTANDARD LVCMOS33 } [get_ports {JA[7]}];#Sch name = JA10
 
 ##Pmod Header JB - AES test PCB (JB8-10 sel_b0/sel_b1/OEn set by PCB headers)
-set_property -dict { PACKAGE_PIN A14   IOSTANDARD LVCMOS33 } [get_ports CLK];#Sch name = JB1
-set_property -dict { PACKAGE_PIN A16   IOSTANDARD LVCMOS33 } [get_ports RSTn];#Sch name = JB2
+set_property -dict { PACKAGE_PIN A14   IOSTANDARD LVCMOS33 SLEW FAST } [get_ports CLK];#Sch name = JB1
+set_property -dict { PACKAGE_PIN A16   IOSTANDARD LVCMOS33 SLEW FAST } [get_ports RSTn];#Sch name = JB2
 set_property -dict { PACKAGE_PIN B15   IOSTANDARD LVCMOS33 } [get_ports Dvld];#Sch name = JB3
 set_property -dict { PACKAGE_PIN B16   IOSTANDARD LVCMOS33 } [get_ports Kvld];#Sch name = JB4
 set_property -dict { PACKAGE_PIN A15   IOSTANDARD LVCMOS33 } [get_ports BSY];#Sch name = JB7
@@ -94,12 +94,12 @@ set_property -dict { PACKAGE_PIN A15   IOSTANDARD LVCMOS33 } [get_ports BSY];#Sc
 #set_property -dict { PACKAGE_PIN C16   IOSTANDARD LVCMOS33 } [get_ports {JB[7]}];#Sch name = JB10
 
 ##Pmod Header JC - AES test PCB
-set_property -dict { PACKAGE_PIN K17   IOSTANDARD LVCMOS33 } [get_ports Krdy];#Sch name = JC1
-set_property -dict { PACKAGE_PIN M18   IOSTANDARD LVCMOS33 } [get_ports Drdy];#Sch name = JC2
-set_property -dict { PACKAGE_PIN N17   IOSTANDARD LVCMOS33 } [get_ports s_update];#Sch name = JC3
+set_property -dict { PACKAGE_PIN K17   IOSTANDARD LVCMOS33 SLEW FAST } [get_ports Krdy];#Sch name = JC1
+set_property -dict { PACKAGE_PIN M18   IOSTANDARD LVCMOS33 SLEW FAST } [get_ports Drdy];#Sch name = JC2
+set_property -dict { PACKAGE_PIN N17   IOSTANDARD LVCMOS33 SLEW FAST } [get_ports s_update];#Sch name = JC3
 set_property -dict { PACKAGE_PIN P18   IOSTANDARD LVCMOS33 } [get_ports s_out];#Sch name = JC4
-set_property -dict { PACKAGE_PIN L17   IOSTANDARD LVCMOS33 } [get_ports s_in];#Sch name = JC7
-set_property -dict { PACKAGE_PIN M19   IOSTANDARD LVCMOS33 } [get_ports s_clk];#Sch name = JC8
+set_property -dict { PACKAGE_PIN L17   IOSTANDARD LVCMOS33 SLEW FAST } [get_ports s_in];#Sch name = JC7
+set_property -dict { PACKAGE_PIN M19   IOSTANDARD LVCMOS33 SLEW FAST } [get_ports s_clk];#Sch name = JC8
 #set_property -dict { PACKAGE_PIN P17   IOSTANDARD LVCMOS33 } [get_ports {JC[6]}];#Sch name = JC9
 #set_property -dict { PACKAGE_PIN R18   IOSTANDARD LVCMOS33 } [get_ports {JC[7]}];#Sch name = JC10
 

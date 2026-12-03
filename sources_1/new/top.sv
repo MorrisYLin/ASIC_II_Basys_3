@@ -233,8 +233,20 @@ module top (
       .Dvld     (Dvld)
   );
 
-  // chip clock straight to the pin
-  assign CLK = clk_core;
+  // chip clock forwarded through the IOB ODDR (D1=1 on rise, D2=0 on fall)
+  ODDR #(
+      .DDR_CLK_EDGE("OPPOSITE_EDGE"),
+      .INIT        (1'b0),
+      .SRTYPE      ("SYNC")
+  ) u_clk_oddr (
+      .Q (CLK),
+      .C (clk_core),
+      .CE(1'b1),
+      .D1(1'b1),
+      .D2(1'b0),
+      .R (1'b0),
+      .S (1'b0)
+  );
 
   always_ff @(posedge clk_core or negedge core_rst_n) begin
     if (!core_rst_n) test_cnt <= '0;
