@@ -8,11 +8,16 @@ set clk_core_c [get_clocks -of_objects [get_nets clk_core]]
 create_generated_clock -name s_clk -source [get_pins u_tc/s_clk_reg/C] -divide_by 16 \
   [get_pins u_tc/s_clk_reg/Q]
 
+# Bonus: golden-model clock = clk_sys / 2 (toggle FF -> BUFG)
+create_generated_clock -name clk_gold -source [get_pins gold_tgl_reg/C] \
+  -divide_by 2 [get_pins gold_tgl_reg/Q]
+
 # clock domains are unrelated
 set_clock_groups -asynchronous \
   -group $clk_sys_c \
   -group $clk_ila_c \
-  -group [get_clocks -include_generated_clocks $clk_core_c]
+  -group [get_clocks -include_generated_clocks $clk_core_c] \
+  -group [get_clocks clk_gold]
 
 set_false_path -from [get_ports btnC]
 set_false_path -to [get_ports {led[*]}]

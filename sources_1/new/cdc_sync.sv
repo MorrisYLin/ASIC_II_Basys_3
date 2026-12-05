@@ -86,3 +86,30 @@ module rst_sync (
   assign rst_n = sync[1];
 
 endmodule
+
+// Multi-bit sync for slowly changing values: 2-FF sync, then accept a new value only
+// when two consecutive samples agree (a bus changing during sampling is rejected)
+module stable_sync #(
+    parameter int W = 32
+) (
+    input  logic         clk,
+    input  logic [W-1:0] d,
+    output logic [W-1:0] q
+);
+
+  logic [W-1:0] s, prev;
+
+  sync_2ff #(
+      .W(W)
+  ) u_s (
+      .clk(clk),
+      .d  (d),
+      .q  (s)
+  );
+
+  always_ff @(posedge clk) begin
+    prev <= s;
+    if (s == prev) q <= s;
+  end
+
+endmodule

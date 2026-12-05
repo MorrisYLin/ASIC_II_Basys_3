@@ -1,7 +1,11 @@
 `timescale 1ns / 1ps
 // Lab 2 top level
 
-module top (
+module top #(
+    // 1 = chip replaced by emulated_asic inside the FPGA (bench check of the lockstep logic
+    // without the PCB); 0 = real chip on the PMOD pins
+    parameter bit EMU_CHIP = 1'b0
+) (
     input  logic        clk_100m,
     input  logic        btnC,
     output logic [15:0] led,
@@ -66,10 +70,33 @@ module top (
   logic [AW-1:0] bram_addr;
   logic [511:0] bram_dout;
 
+  // [Bonus] golden-model lockstep
+  logic lk_run_core, lk_stop_core, lk_enc_core, lk_dec_core;
+  logic [31:0] lk_target_core, lk_seed_core;
+  logic        vio_lk_run, vio_lk_stop, vio_lk_enc, vio_lk_dec;
+  logic [31:0] vio_lk_target, vio_lk_seed;
+  (* max_fanout = 64 *) logic lk_sel;
+  logic lk_busy, lk_finished, lk_halted, lk_mism_pulse, lk_tmo_pulse, gold_fail;
+  logic [31:0] lk_vec_cnt, lk_mism_cnt, lk_tmo_cnt, lk_bit_err_cnt, lk_first_bad, lk_last_bad;
+  logic [127:0] lk_bad_xor;
+  logic [3:0] lk_state;
+  logic lk_start, lk_encdec;
+  logic [127:0] lk_kin, lk_din, lk_dout_exp;
+  logic g_req_tgl, g_ack_tgl, g_encdec;
+  logic [127:0] g_kin, g_din, g_dout;
+  logic [31:0] lk_vec_cnt_s, lk_mism_cnt_s, lk_tmo_cnt_s, lk_bit_err_cnt_s, lk_first_bad_s, lk_last_bad_s;
+  logic [127:0] lk_bad_xor_s;
+  logic lk_busy_s, lk_finished_s, lk_halted_s, gold_fail_s;
+  logic [3:0] lk_state_s;
+
   // debug
   logic chip_clk_mon;
   logic clk_core_div;
   logic heartbeat;
+
+  // chip-side inputs: PMOD pins, or the emulated chip when EMU_CHIP = 1
+  logic BSY_i, Kvld_i, Dvld_i, s_out_i;
+  logic vio_inj_en;
 
   // Clocking
   clk_wiz_fixed u_clk_fixed (
@@ -187,7 +214,13 @@ module top (
 
   // Test vector source: autotest while it runs, otherwise VIO
   always_comb begin
-    if (auto_busy) begin
+    if (lk_sel) begin
+      tc_start    = lk_start;
+      tc_encdec   = lk_encdec;
+      tc_kin      = lk_kin;
+      tc_din      = lk_din;
+      tc_dout_exp = lk_dout_exp;
+    end else if (auto_busy) begin
       tc_start    = at_start;
       tc_encdec   = at_encdec;
       tc_kin      = at_kin;
@@ -214,7 +247,7 @@ module top (
       .kin      (tc_kin),
       .din      (tc_din),
       .dout_exp (tc_dout_exp),
-      .loop     (loop_core & ~auto_busy),
+      .loop     (loop_core & ~auto_busy & ~lk_sel),
       .busy     (tc_busy),
       .done     (tc_done),
       .correct  (tc_correct),
@@ -224,14 +257,47 @@ module top (
       .s_clk    (s_clk),
       .s_update (s_update),
       .s_in     (s_in),
-      .s_out    (s_out),
+      .s_out    (s_out_i),
       .RSTn     (RSTn),
       .Krdy     (Krdy),
       .Drdy     (Drdy),
-      .BSY      (BSY),
-      .Kvld     (Kvld),
-      .Dvld     (Dvld)
+      .BSY      (BSY_i),
+      .Kvld     (Kvld_i),
+      .Dvld     (Dvld_i)
   );
+
+  if (EMU_CHIP) begin : g_emu
+    logic s_out_emu;
+    logic [7:0] so_cnt;
+    logic flip;
+
+    emulated_asic u_emu (
+        .s_clk   (s_clk),
+        .s_update(s_update),
+        .s_in    (s_in),
+        .s_out   (s_out_emu),
+        .RSTn    (RSTn),
+        .CLK     (clk_core),
+        .Krdy    (Krdy),
+        .Drdy    (Drdy),
+        .BSY     (BSY_i),
+        .Kvld    (Kvld_i),
+        .Dvld    (Dvld_i)
+    );
+
+    // fault injection for the ILA mismatch capture: flip one scan-out bit per vector
+    always_ff @(posedge s_clk) begin
+      if (tc_state == 4'd9) so_cnt <= so_cnt + 1'b1;
+      else so_cnt <= '0;
+    end
+    assign flip    = vio_inj_en && (tc_state == 4'd9) && (so_cnt == 8'd10);
+    assign s_out_i = s_out_emu ^ flip;
+  end else begin : g_pins
+    assign s_out_i = s_out;
+    assign BSY_i   = BSY;
+    assign Kvld_i  = Kvld;
+    assign Dvld_i  = Dvld;
+  end
 
   // chip clock forwarded through the IOB ODDR (D1=1 on rise, D2=0 on fall)
   ODDR #(
@@ -285,6 +351,121 @@ module top (
       .ena  (bram_en),
       .addra(bram_addr),
       .douta(bram_dout)
+  );
+
+  // [Bonus] Golden-model lockstep: AES_Comp on the fixed clock, chip clock is swept
+  sync_2ff #(
+      .W(68)
+  ) u_lk_ctl_sync (
+      .clk(clk_core),
+      .d  ({vio_lk_run, vio_lk_stop, vio_lk_enc, vio_lk_dec, vio_lk_target, vio_lk_seed}),
+      .q  ({lk_run_core, lk_stop_core, lk_enc_core, lk_dec_core, lk_target_core, lk_seed_core})
+  );
+
+  lockstep_tester u_lockstep (
+      .clk          (clk_core),
+      .rst_n        (core_rst_n),
+      .run          (lk_run_core & ~auto_busy),
+      .vec_target   (lk_target_core),
+      .seed         (lk_seed_core),
+      .stop_on_err  (lk_stop_core),
+      .enc_only     (lk_enc_core),
+      .dec_only     (lk_dec_core),
+      .g_req_tgl    (g_req_tgl),
+      .g_ack_tgl    (g_ack_tgl),
+      .g_encdec     (g_encdec),
+      .g_kin        (g_kin),
+      .g_din        (g_din),
+      .g_dout       (g_dout),
+      .tc_start     (lk_start),
+      .tc_encdec    (lk_encdec),
+      .tc_kin       (lk_kin),
+      .tc_din       (lk_din),
+      .tc_dout_exp  (lk_dout_exp),
+      .tc_done      (tc_done),
+      .tc_correct   (tc_correct),
+      .tc_error     (tc_error),
+      .tc_dout_got  (tc_dout_got),
+      .busy         (lk_busy),
+      .sel          (lk_sel),
+      .finished     (lk_finished),
+      .halted       (lk_halted),
+      .mism_pulse   (lk_mism_pulse),
+      .tmo_pulse    (lk_tmo_pulse),
+      .vec_cnt      (lk_vec_cnt),
+      .mism_cnt     (lk_mism_cnt),
+      .tmo_cnt      (lk_tmo_cnt),
+      .bit_err_cnt  (lk_bit_err_cnt),
+      .first_bad_idx(lk_first_bad),
+      .last_bad_xor (lk_bad_xor),
+      .last_bad_idx (lk_last_bad),
+      .state_dbg    (lk_state)
+  );
+
+  // AES_Comp does not close timing at 100 MHz on this part, so the golden model runs on
+  // clk_sys / 2 (50 MHz). Only the final Dout is compared, so its speed does not matter.
+  logic clk_gold, gold_tgl, gold_rst_n;
+  always_ff @(posedge clk_sys or negedge sys_rst_n) begin
+    if (!sys_rst_n) gold_tgl <= 1'b0;
+    else gold_tgl <= ~gold_tgl;
+  end
+  BUFG u_gold_bufg (
+      .I(gold_tgl),
+      .O(clk_gold)
+  );
+  // reset together with the chip-side lockstep logic: the req/ack toggles on both sides
+  // must restart from the same value
+  rst_sync u_rst_gold (
+      .clk   (clk_gold),
+      .arst_n(core_arst_n),
+      .rst_n (gold_rst_n)
+  );
+
+  golden_aes u_golden (
+      .clk_g  (clk_gold),
+      .rst_g_n(gold_rst_n),
+      .req_tgl(g_req_tgl),
+      .encdec (g_encdec),
+      .kin    (g_kin),
+      .din    (g_din),
+      .ack_tgl(g_ack_tgl),
+      .dout   (g_dout),
+      .fail   (gold_fail)
+  );
+
+  // results to the VIO clock domain: a value is accepted only when two samples agree
+  stable_sync #(
+      .W(32 * 6 + 128 + 4 + 4)
+  ) u_lk_res_sync (
+      .clk(clk_sys),
+      .d  ({lk_vec_cnt, lk_mism_cnt, lk_tmo_cnt, lk_bit_err_cnt, lk_first_bad, lk_last_bad,
+            lk_bad_xor, lk_state, lk_busy, lk_finished, lk_halted, gold_fail}),
+      .q  ({lk_vec_cnt_s, lk_mism_cnt_s, lk_tmo_cnt_s, lk_bit_err_cnt_s, lk_first_bad_s,
+            lk_last_bad_s, lk_bad_xor_s, lk_state_s, lk_busy_s, lk_finished_s, lk_halted_s,
+            gold_fail_s})
+  );
+
+  vio_lockstep u_vio_lockstep (
+      .clk       (clk_sys),
+      .probe_in0 (lk_busy_s),
+      .probe_in1 (lk_finished_s),
+      .probe_in2 (lk_halted_s),
+      .probe_in3 (lk_vec_cnt_s),
+      .probe_in4 (lk_mism_cnt_s),
+      .probe_in5 (lk_tmo_cnt_s),
+      .probe_in6 (lk_bit_err_cnt_s),
+      .probe_in7 (lk_first_bad_s),
+      .probe_in8 (lk_last_bad_s),
+      .probe_in9 (lk_bad_xor_s),
+      .probe_in10(lk_state_s),
+      .probe_in11(gold_fail_s),
+      .probe_out0(vio_lk_run),
+      .probe_out1(vio_lk_target),
+      .probe_out2(vio_lk_seed),
+      .probe_out3(vio_lk_stop),
+      .probe_out4(vio_lk_enc),
+      .probe_out5(vio_lk_dec),
+      .probe_out6(vio_inj_en)
   );
 
   // Debug helpers
@@ -361,14 +542,14 @@ module top (
   logic [41:0] ila_auto;
 
   assign ila_chip = {
-    Dvld,
-    Kvld,
-    BSY,
+    Dvld_i,
+    Kvld_i,
+    BSY_i,
     Drdy,
     Krdy,
     chip_clk_mon,
     RSTn,
-    s_out,
+    s_out_i,
     s_in,
     s_update,
     s_clk
@@ -394,7 +575,28 @@ module top (
     4'b0
   };
 
-  assign ila_auto = {
+  // byte-wise OR of the last wrong-Dout XOR: shows which Dout bytes differ
+  logic [15:0] lk_bad_bytes;
+  always_comb for (int i = 0; i < 16; i++) lk_bad_bytes[i] = |lk_bad_xor[8*i+:8];
+
+  logic [41:0] ila_lock;
+  assign ila_lock = {
+    lk_mism_cnt[5:0],
+    lk_bad_bytes,
+    lk_vec_cnt[7:0],
+    lk_state,
+    g_ack_tgl,
+    g_req_tgl,
+    tc_encdec,
+    lk_finished,
+    lk_busy,
+    lk_halted,
+    lk_tmo_pulse,
+    lk_mism_pulse
+  };
+
+  // probe3 shows the lockstep debug bus while the lockstep tester is in use
+  assign ila_auto = (lk_busy | lk_finished) ? ila_lock : {
     pass_fail,
     cur_idx,
     auto_done,
@@ -422,7 +624,11 @@ module top (
   assign led[6]    = auto_busy;
   assign led[7]    = auto_done;
   assign led[8]    = all_pass;
-  assign led[14:9] = '0;
+  assign led[9]    = lk_busy;
+  assign led[10]   = lk_finished;
+  assign led[11]   = lk_halted;
+  assign led[12]   = (lk_mism_cnt != 32'd0) | (lk_tmo_cnt != 32'd0);
+  assign led[14:13] = '0;
   assign led[15]   = heartbeat;
 
 endmodule

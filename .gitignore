@@ -1,0 +1,11 @@
+# generated IP products (keep the .xci only)
+sources_1/ip/*/doc/
+sources_1/ip/*/hdl/
+sources_1/ip/*/sim/
+sources_1/ip/*/synth/
+sources_1/ip/*/*.veo
+sources_1/ip/*/*.vho
+sources_1/ip/*/*.xml
+sources_1/ip/*/*_ooc.xdc
+sources_1/ip/*/*.xdc
+__pycache__/
